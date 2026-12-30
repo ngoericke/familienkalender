@@ -1,0 +1,1 @@
+{"name": "Familienkalender", "short_name": "Kalender", "start_url": "./", "display": "standalone", "lang": "de", "background_color": "#10171e", "theme_color": "#10171e", "icons": [{"src": "icon.png", "sizes": "512x512", "type": "image/png"}]}
