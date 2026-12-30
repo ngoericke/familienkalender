@@ -26,7 +26,7 @@ button.on{background:var(--ink);color:var(--bg)}
 #grid{flex:1;min-height:0;display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:1px;background:var(--line);border:1px solid var(--line);overflow:auto}
 .day{background:var(--card);padding:6px;overflow:auto;min-height:92px}
 .day h2{font-size:15px;margin:0 0 6px;font-weight:600}
-.day.now{box-shadow:inset 0 0 0 3px var(--ink)}.day.other h2{color:var(--mut);font-weight:400}
+.day.now{border:4px solid #ff7a00;padding:2px}.day.other h2{color:var(--mut);font-weight:400}
 .ev{display:block;width:100%;text-align:left;min-height:0;margin-bottom:4px;padding:5px 7px;border:0;border-left:6px solid var(--c);border-radius:4px;background:color-mix(in srgb,var(--c) 20%,var(--card));overflow-wrap:anywhere}
 .ev small{display:block;color:var(--mut)}
 .month .ev{font-size:13px;padding:2px 4px}.month .ev small{display:none}
@@ -82,7 +82,7 @@ const hm=d=>`${p(d.getHours())}:${p(d.getMinutes())}`;
 const fmt=(d,o)=>d.toLocaleDateString('de-DE',o);
 const writable=m=>m.role==='owner'||m.role==='writer';
 function range(){
- if(view==='w')return[anchor,plus(anchor,7)];
+ if(view==='w'){const mo=plus(anchor,-((anchor.getDay()+6)%7));return[mo,plus(mo,7)]}
  const f=new Date(anchor.getFullYear(),anchor.getMonth(),1);
  const s=plus(f,-((f.getDay()+6)%7));
  const last=new Date(f.getFullYear(),f.getMonth()+1,0);
