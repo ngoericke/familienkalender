@@ -34,11 +34,27 @@ dialog{border:1px solid var(--line);border-radius:14px;background:var(--card);co
 dialog label{display:block;margin-bottom:8px}dialog input:not([type=checkbox]),dialog select{display:block;width:100%}
 dialog input[type=checkbox]{min-height:0;width:22px;height:22px;vertical-align:middle}
 @media(max-width:700px){#grid{grid-template-columns:1fr}.blank{display:none}}
+body{background:url(bg.jpg) center/cover no-repeat,#2f6fd6}
+header{display:flex;flex-wrap:nowrap;align-items:stretch;height:34vh;flex:none}
+.panel{background:color-mix(in srgb,var(--card) 82%,transparent);border-radius:12px;padding:8px 12px}
+#photos{position:relative;width:45%;border-radius:12px;overflow:hidden;background:#000a}
+#pic{width:100%;height:100%;object-fit:contain}
+#pick{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:#fff;cursor:pointer}
+#photos.full #pick{inset:auto 8px 8px auto;padding:4px 10px;background:#0009;border-radius:8px;font-size:13px;opacity:.7}
+#files{position:absolute;opacity:0;width:1px;height:1px}
+#info{flex:1;min-width:0;display:flex;flex-direction:column;justify-content:center;gap:12px;overflow:auto}
+#clock{font-size:min(10vh,88px)}#today{font-size:26px;margin:0}
+#msg{background:var(--card);border-radius:8px;padding:4px 10px}
+#grid{border-radius:12px;background:color-mix(in srgb,var(--line) 85%,transparent)}
+.day{background:color-mix(in srgb,var(--card) 90%,transparent)}
 </style>
 </head>
 <body>
-<header><div id="clock"></div><div id="today"></div><div class="bar" id="chips"></div></header>
-<div class="bar">
+<header>
+<div id="photos"><img id="pic" alt="" hidden><label id="pick">Fotos auswählen<input type="file" id="files" accept="image/*" multiple></label></div>
+<div id="info" class="panel"><div id="clock"></div><div id="today"></div><div class="bar" id="chips"></div></div>
+</header>
+<div class="bar panel">
 <button id="prev" aria-label="Zurück">‹</button><button id="now">Heute</button><button id="next" aria-label="Weiter">›</button>
 <span id="range"></span><button id="vw">Woche</button><button id="vm">Monat</button><button id="add" class="on">+ Termin</button>
 </div>
@@ -103,7 +119,7 @@ function render(){
 }
 function chips(){
  const c=$('chips');c.textContent='';
- M.forEach(m=>{
+ M.slice(0,4).forEach(m=>{
   const b=el('button','chip'+(m.show?'':' off'),m.name+(m.role&&!writable(m)?' (nur lesen)':''));
   b.style.setProperty('--c',m.c);b.onclick=()=>{m.show=!m.show;chips();render()};c.append(b);
  });
@@ -226,6 +242,31 @@ $('msg').onclick=()=>{if(confirm('Zugangsdaten neu eingeben?')){localStorage.rem
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js');
 async function awake(){try{await navigator.wakeLock.request('screen')}catch(_){}}
 awake();addEventListener('visibilitychange',()=>{if(!document.hidden)awake()});
+
+// Diashow: Fotos bleiben nur auf diesem Gerät (IndexedDB).
+let shots=[],shot=0,url='';
+const db=new Promise((ok,no)=>{const r=indexedDB.open('fk',1);r.onupgradeneeded=()=>r.result.createObjectStore('s');r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)});
+function slide(){
+ if(!shots.length)return;
+ if(url)URL.revokeObjectURL(url);
+ url=URL.createObjectURL(shots[shot++%shots.length]);
+ $('pic').src=url;$('pic').hidden=false;$('photos').className='full';$('pick').firstChild.textContent='Fotos ändern';
+}
+async function small(file){
+ const img=await createImageBitmap(file),f=Math.min(1,1200/Math.max(img.width,img.height));
+ const c=document.createElement('canvas');c.width=img.width*f;c.height=img.height*f;
+ c.getContext('2d').drawImage(img,0,0,c.width,c.height);
+ return new Promise(ok=>c.toBlob(ok,'image/jpeg',.85));
+}
+$('files').onchange=async e=>{
+ const list=[];
+ for(const f of e.target.files){try{list.push(await small(f))}catch(_){}}
+ if(!list.length)return;
+ shots=list;shot=0;slide();
+ try{(await db).transaction('s','readwrite').objectStore('s').put(list,'fotos')}catch(_){$('msg').textContent='Fotos konnten nicht gespeichert werden.'}
+};
+db.then(d=>{const r=d.transaction('s').objectStore('s').get('fotos');r.onsuccess=()=>{shots=r.result||[];slide()}}).catch(()=>{});
+setInterval(slide,15000);
 </script>
 </body>
 </html>
