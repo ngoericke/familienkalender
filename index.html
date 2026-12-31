@@ -70,6 +70,13 @@ header{height:39vh}#photos.full #pic{height:39vh}
 #info{padding-left:0;gap:0}
 #wx{flex:1;align-items:center;text-align:center}
 #wOrt{font-size:1.5em;font-weight:700}
+#grid{display:flex;flex-direction:column;gap:1px}
+.wk{display:grid;flex:1 0 auto;min-height:92px;grid-template-columns:34px repeat(7,minmax(0,1fr));column-gap:1px}
+.wk .day{min-height:0}
+.wk h2{font-size:15px;margin:0;padding:8px 8px 6px;font-weight:600;position:relative}
+.wk h2.other{color:var(--mut);font-weight:400}
+.wk .list{position:relative;padding:0 6px 6px;min-width:0}
+.wk .multi{position:relative;width:auto;margin:0 6px 4px;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 </style>
 </head>
 <body>
@@ -126,24 +133,47 @@ function render(){
  const[s,e]=range(),g=$('grid');g.textContent='';g.className=view==='m'?'month':'';
  $('vw').className=view==='w'?'on':'';$('vm').className=view==='m'?'on':'';
  $('range').textContent=view==='m'?fmt(anchor,{month:'long',year:'numeric'}):`${fmt(s,{day:'numeric',month:'long'})} bis ${fmt(plus(e,-1),{day:'numeric',month:'long',year:'numeric'})}`;
- for(let d=s;d<e;d=plus(d,1)){
-  if(d.getDay()===1){const k=el('div','kw');k.append(el('b','','KW '+week(d)));g.append(k)}
-  const box=el('section','day'),next=plus(d,1);
-  if(+d===+day(new Date()))box.classList.add('now');
-  if(view==='m'&&d.getMonth()!==anchor.getMonth())box.classList.add('other');
-  box.append(el('h2','',fmt(d,view==='w'?{weekday:'short',day:'numeric',month:'numeric'}:{weekday:'short',day:'numeric'})));
-  const list=[];
-  M.filter(m=>m.show).forEach(m=>m.events.forEach(ev=>{
-   const t=times(ev);
-   if(t.s<next&&(t.e>d||+t.s===+d))list.push({m,ev,t});
-  }));
-  list.sort((a,b)=>b.t.all-a.t.all||a.t.s-b.t.s);
-  for(const{m,ev,t}of list){
-   const b=el('button','ev',ev.summary||'(ohne Titel)');b.style.setProperty('--c',m.c);
-   b.prepend(el('small','',`${t.all?'Ganztägig':t.s<d?'bis '+hm(t.e):hm(t.s)}, ${m.name}`));
-   b.onclick=()=>open(m,ev,d);box.append(b);
+ const items=[];
+ M.filter(m=>m.show).forEach(m=>m.events.forEach(ev=>{
+  const t=times(ev),first=day(t.s),last=day(new Date(Math.max(+t.s,t.e-1)));
+  items.push({m,ev,t,first,last,multi:+last>+first});
+ }));
+ const col=d=>Math.round((d-ws)/864e5);
+ let ws;
+ for(ws=s;ws<e;ws=plus(ws,7)){
+  const wk=el('div','wk'),end=plus(ws,7),lanes=[];
+  const put=(n,c,r)=>{n.style.gridColumn=c;n.style.gridRow=r;wk.append(n)};
+  const bars=items.filter(i=>i.multi&&i.first<end&&i.last>=ws).sort((x,y)=>x.first-y.first||y.last-x.last);
+  for(const i of bars){
+   i.from=Math.max(0,col(i.first));i.to=Math.min(6,col(i.last));
+   let l=lanes.findIndex(used=>used<i.from);
+   if(l<0)l=lanes.length;
+   lanes[l]=i.to;i.lane=l;
   }
-  g.append(box);
+  const rows=lanes.length+2;
+  wk.style.gridTemplateRows=`auto ${'auto '.repeat(lanes.length)}1fr`;
+  const k=el('div','kw');k.append(el('b','','KW '+week(ws)));put(k,'1',`1 / ${rows+1}`);
+  const button=(i,text,d)=>{
+   const x=el('button','ev',text);x.style.setProperty('--c',i.m.c);x.onclick=()=>open(i.m,i.ev,d);return x;
+  };
+  for(let n=0;n<7;n++){
+   const d=plus(ws,n),box=el('section','day'),title=el('h2','',fmt(d,view==='w'?{weekday:'short',day:'numeric',month:'numeric'}:{weekday:'short',day:'numeric'}));
+   if(+d===+day(new Date()))box.classList.add('now');
+   if(view==='m'&&d.getMonth()!==anchor.getMonth())title.classList.add('other');
+   put(box,String(n+2),`1 / ${rows+1}`);put(title,String(n+2),'1');
+   const list=el('div','list');
+   items.filter(i=>!i.multi&&+i.first===+d).sort((x,y)=>y.t.all-x.t.all||x.t.s-y.t.s).forEach(i=>{
+    const x=button(i,i.ev.summary||'(ohne Titel)',d);
+    x.prepend(el('small','',`${i.t.all?'Ganztägig':hm(i.t.s)}, ${i.m.name}`));list.append(x);
+   });
+   put(list,String(n+2),String(rows));
+  }
+  for(const i of bars){
+   const title=(i.first<ws?'‹ ':'')+(i.t.all?'':hm(i.t.s)+' ')+(i.ev.summary||'(ohne Titel)')+', '+i.m.name+(i.last>=end?' ›':'');
+   const x=button(i,title,i.first);x.classList.add('multi');
+   put(x,`${i.from+2} / ${i.to+3}`,String(i.lane+2));
+  }
+  g.append(wk);
  }
 }
 function chips(){
