@@ -117,6 +117,15 @@ header{height:34vh}#pic{height:34vh}#info{min-height:0;padding-top:4px;padding-b
 .wk .multi.has{min-height:36px}
 .month .ev.has{padding-right:24px;min-height:24px}
 .month .ava{width:18px;height:18px;top:2px;right:2px;border-width:1px;font-size:10px}
+#sHead{margin:4px 0 8px}
+#plan{width:100%;height:calc(100% - 50px);table-layout:fixed;border-collapse:separate;border-spacing:5px}
+#plan th{font-size:18px;font-weight:600}#plan th small{display:block;font-weight:400;font-size:15px;color:var(--mut)}
+#plan th:first-child{width:100px}#plan thead th{height:64px}
+#plan td{padding:0;height:56px}#plan td button{width:100%;height:100%;border:0;border-radius:12px;background:var(--card);line-height:1.2}
+#plan td button.set{background:var(--c);color:#fff;font-weight:700;font-size:18px}
+#plan td button small{display:block;font-weight:400;font-size:13px}
+#plan th.now{border-bottom:4px solid #ff7a00}
+#plan tr.pause td{height:18px;text-align:center;font-size:12px;color:var(--mut)}
 </style>
 </head>
 <body>
@@ -133,7 +142,8 @@ header{height:34vh}#pic{height:34vh}#info{min-height:0;padding-top:4px;padding-b
 <main id="grid"></main>
 <nav><button id="tCal" class="on" aria-label="Kalender"><img src="icons/kalender.png" alt="" width="64" height="64"><span>Kalender</span></button><button id="tSchool" aria-label="Schule"><img src="icons/schule.png" alt="" width="64" height="64"><span>Schule</span></button><button id="tSet" aria-label="Einstellungen"><img src="icons/einstellungen.png" alt="" width="64" height="64"><span>Einstellungen</span></button></nav>
 <section id="settings" class="panel" hidden><h2>Einstellungen</h2><label>Bildschirmschoner nach <input type="number" id="mins" min="1" max="120" inputmode="numeric"> Minuten</label></section>
-<section id="school" class="panel" hidden><h2>Schule</h2><p>Hier ist noch nichts eingetragen.</p></section>
+<section id="school" class="panel" hidden><h2 id="sHead">Stundenplan</h2><table id="plan"></table></section>
+<dialog id="ldlg"><label>Fach<input id="lSub" list="subs"></label><label>Raum<input id="lRoom"></label><datalist id="subs"></datalist><div class="bar"><button id="lSave" class="on">Speichern</button><button id="lClose">Schließen</button></div></dialog>
 <div id="saver" hidden><img id="big" alt=""></div>
 <dialog id="dlg">
 <label>Titel<input id="fTitle"></label>
@@ -442,6 +452,72 @@ for(const id of['tCal','tSchool','tSet'])$(id).onclick=()=>tab(id);
 
 function align(){document.querySelector('nav').style.top=document.querySelector('header').getBoundingClientRect().top+'px'}
 align();addEventListener('resize',align);
+
+// Stundenplan, gespeichert auf diesem Gerät
+const SUBS={Deutsch:'#2f6fb0',Mathe:'#6a4fb0',Englisch:'#2f8a55',Sachunterricht:'#2a8595',Sport:'#a85f2c',Musik:'#b03a78',Kunst:'#c0571f',Religion:'#7a6a3a',Biologie:'#4f7d2a'};
+let plan={times:[['08:00','08:45'],['08:45','09:30'],['09:45','10:30'],['10:30','11:15'],['11:30','12:15'],['12:15','13:00']],cells:{}},cell='';
+try{plan=JSON.parse(localStorage.getItem('fkPlan'))||plan}catch(_){}
+const keep=()=>{try{localStorage.setItem('fkPlan',JSON.stringify(plan))}catch(_){}};
+let pending=0;
+async function savePlan(){
+ keep();if(!mcp)return;pending++;
+ try{await mcp.callTool(S,'plan_set',{plan})}
+ catch(_){alert('Der Stundenplan wurde nur auf diesem Gerät gespeichert. Bitte Verbindung prüfen und erneut speichern.')}
+ pending--;
+}
+async function loadPlan(){
+ if(!mcp||pending)return;
+ try{
+  const p=(await mcp.callTool(S,'plan_get',{})).payload.plan;
+  if(pending)return;
+  if(p){plan=p;keep();drawPlan()}else if(Object.keys(plan.cells).length)savePlan();
+ }catch(_){}
+}
+setInterval(()=>{if(!$('school').hidden&&!document.hidden)loadPlan()},120000);
+const color=s=>SUBS[s]||`hsl(${[...s].reduce((a,c)=>a+c.charCodeAt(0)*7,0)%360} 45% 38%)`;
+for(const s in SUBS)$('subs').append(new Option(s));
+let wx={};
+function monday(){const t=day(new Date()),w=t.getDay();return plus(t,w===0?1:w===6?2:1-w)}
+function drawPlan(){
+ const t=$('plan'),mo=monday();t.textContent='';
+ $('sHead').textContent='Stundenplan, KW '+week(mo);
+ const head=t.createTHead().insertRow();head.append(el('th'));
+ for(let i=0;i<5;i++){
+  const d=plus(mo,i),th=el('th',+d===+day(new Date())?'now':'',fmt(d,{weekday:'long'}));
+  th.append(el('small','',wx[iso(d)]||fmt(d,{day:'numeric',month:'numeric'})));head.append(th);
+ }
+ const body=t.createTBody();
+ plan.times.forEach(([a,b],n)=>{
+  if(n&&plan.times[n-1][1]<a){const p=body.insertRow();p.className='pause';const c=p.insertCell();c.colSpan=6;c.textContent='Pause'}
+  const row=body.insertRow(),th=el('th','',(n+1)+'. Std.');th.append(el('small','',a+' bis '+b));row.append(th);
+  th.onclick=()=>{
+   const v=prompt('Zeit der Stunde, z. B. 08:00-08:45',a+'-'+b),m=v&&v.match(/^(\d\d:\d\d)\s*-\s*(\d\d:\d\d)$/);
+   if(m){plan.times[n]=[m[1],m[2]];savePlan();drawPlan()}
+  };
+  for(let i=0;i<5;i++){
+   const key=i+'_'+n,v=plan.cells[key],btn=el('button',v?'set':'',v?v.s:'+');
+   if(v){btn.style.setProperty('--c',color(v.s));if(v.r)btn.append(el('small','',v.r))}
+   btn.onclick=()=>{cell=key;$('lSub').value=v?v.s:'';$('lRoom').value=v?v.r:'';$('ldlg').showModal()};
+   row.insertCell().append(btn);
+  }
+ });
+}
+async function planWeather(){
+ try{
+  const mo=monday(),r=await fetch(`https://api.open-meteo.com/v1/forecast?latitude=52.42&longitude=9.44&daily=weather_code,temperature_2m_max,temperature_2m_min&timezone=Europe%2FBerlin&start_date=${iso(mo)}&end_date=${iso(plus(mo,4))}`);
+  if(!r.ok)return;
+  const d=(await r.json()).daily;wx={};
+  d.time.forEach((k,i)=>{if(d.temperature_2m_max[i]!=null)wx[k]=`${sky(d.weather_code[i])[0]} ${Math.round(d.temperature_2m_max[i])}° / ${Math.round(d.temperature_2m_min[i])}°`});
+  drawPlan();
+ }catch(_){}
+}
+$('lSave').onclick=()=>{
+ const s=$('lSub').value.trim();
+ if(s)plan.cells[cell]={s,r:$('lRoom').value.trim()};else delete plan.cells[cell];
+ savePlan();$('ldlg').close();drawPlan();
+};
+$('lClose').onclick=()=>$('ldlg').close();
+$('tSchool').addEventListener('click',()=>{drawPlan();planWeather();loadPlan()});
 </script>
 </body>
 </html>
