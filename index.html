@@ -96,6 +96,11 @@ header{height:39vh}
 #big{width:100%;height:100%;object-fit:contain}
 #settings{position:fixed;inset:12px 12px 12px 90px;z-index:5;overflow:auto;font-size:20px}
 #settings[hidden]{display:none}#mins{width:90px;margin:0 8px;text-align:center}
+nav button{flex-direction:column;gap:4px;width:76px}
+nav button span{font-size:11px;font-weight:300}
+nav button.on{background:var(--card);color:var(--ink);border:3px solid #ff7a00}
+nav img{object-fit:contain}
+#wNext{font-size:.85em}
 </style>
 </head>
 <body>
@@ -110,7 +115,7 @@ header{height:39vh}
 </div>
 <div id="msg">Verbinde mit Google Kalender …</div>
 <main id="grid"></main>
-<nav><button id="tCal" class="on" aria-label="Kalender"><svg viewBox="0 0 24 24" width="34" height="34" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="4"/><path d="M3 10h18M8 3v4M16 3v4M8 14h.01M12 14h.01M16 14h.01"/></svg></button><button id="tSchool" aria-label="Schule"><svg viewBox="0 0 24 24" width="34" height="34" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 9l10-5 10 5-10 5zM6 11.5V16c3.5 3 8.5 3 12 0v-4.5M22 9v6"/></svg></button><button id="tSet" aria-label="Einstellungen"><svg viewBox="0 0 24 24" width="34" height="34" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><circle cx="12" cy="12" r="7"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9L7 7M17 17l2.1 2.1M19.1 4.9L17 7M7 17l-2.1 2.1"/></svg></button></nav>
+<nav><button id="tCal" class="on" aria-label="Kalender"><img src="icons/kalender.png" alt="" width="28" height="28"><span>Kalender</span></button><button id="tSchool" aria-label="Schule"><img src="icons/schule.png" alt="" width="28" height="28"><span>Schule</span></button><button id="tSet" aria-label="Einstellungen"><img src="icons/einstellungen.png" alt="" width="28" height="28"><span>Einstellungen</span></button></nav>
 <section id="settings" class="panel" hidden><h2>Einstellungen</h2><label>Bildschirmschoner nach <input type="number" id="mins" min="1" max="120" inputmode="numeric"> Minuten</label></section>
 <section id="school" class="panel" hidden><h2>Schule</h2><p>Hier ist noch nichts eingetragen.</p></section>
 <div id="saver" hidden><img id="big" alt=""></div>
