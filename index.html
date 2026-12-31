@@ -101,6 +101,13 @@ nav button span{font-size:11px;font-weight:300}
 nav button.on{background:var(--card);color:var(--ink);border:3px solid #ff7a00}
 nav img{object-fit:contain}
 #wNext{font-size:.85em}
+nav{gap:16px}
+nav button,nav button.on{width:76px;height:auto;padding:0;min-height:0;border:0;border-radius:0;background:none;color:#fff;gap:4px;-webkit-tap-highlight-color:transparent}
+nav button span{font-size:12px;font-weight:300;text-shadow:0 1px 4px #000c}
+nav button.on span{font-weight:600}
+nav img{display:block;border-radius:22%;box-shadow:0 3px 8px #0005}
+nav button:not(.on) img{opacity:.75}
+nav button:active img{transform:scale(.92)}
 </style>
 </head>
 <body>
@@ -115,7 +122,7 @@ nav img{object-fit:contain}
 </div>
 <div id="msg">Verbinde mit Google Kalender …</div>
 <main id="grid"></main>
-<nav><button id="tCal" class="on" aria-label="Kalender"><img src="icons/kalender.png" alt="" width="28" height="28"><span>Kalender</span></button><button id="tSchool" aria-label="Schule"><img src="icons/schule.png" alt="" width="28" height="28"><span>Schule</span></button><button id="tSet" aria-label="Einstellungen"><img src="icons/einstellungen.png" alt="" width="28" height="28"><span>Einstellungen</span></button></nav>
+<nav><button id="tCal" class="on" aria-label="Kalender"><img src="icons/kalender.png" alt="" width="64" height="64"><span>Kalender</span></button><button id="tSchool" aria-label="Schule"><img src="icons/schule.png" alt="" width="64" height="64"><span>Schule</span></button><button id="tSet" aria-label="Einstellungen"><img src="icons/einstellungen.png" alt="" width="64" height="64"><span>Einstellungen</span></button></nav>
 <section id="settings" class="panel" hidden><h2>Einstellungen</h2><label>Bildschirmschoner nach <input type="number" id="mins" min="1" max="120" inputmode="numeric"> Minuten</label></section>
 <section id="school" class="panel" hidden><h2>Schule</h2><p>Hier ist noch nichts eingetragen.</p></section>
 <div id="saver" hidden><img id="big" alt=""></div>
