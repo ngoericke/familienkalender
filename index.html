@@ -77,6 +77,10 @@ header{height:39vh}#photos.full #pic{height:39vh}
 .wk h2.other{color:var(--mut);font-weight:400}
 .wk .list{position:relative;padding:0 6px 6px;min-width:0}
 .wk .multi{position:relative;width:auto;margin:0 6px 4px;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#fCal{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:10px}
+#fCal label{margin:0;padding:12px;border:3px solid var(--c);border-radius:10px;background:color-mix(in srgb,var(--c) 15%,var(--card))}
+#fCal label:has(:checked){background:color-mix(in srgb,var(--c) 55%,var(--card));font-weight:700}
+#fCal input{accent-color:var(--c)}
 </style>
 </head>
 <body>
@@ -93,7 +97,7 @@ header{height:39vh}#photos.full #pic{height:39vh}
 <main id="grid"></main>
 <dialog id="dlg">
 <label>Titel<input id="fTitle"></label>
-<label>Kalender<select id="fCal"></select></label>
+<div id="fCal"></div>
 <label><input type="checkbox" id="fAll"> Ganztägig</label>
 <label>Beginn<input type="date" id="fD1"><input type="time" id="fT1"></label>
 <label>Ende<input type="date" id="fD2"><input type="time" id="fT2"></label>
@@ -230,25 +234,32 @@ function toggleAll(){$('fT1').hidden=$('fT2').hidden=$('fAll').checked}
 function open(m,ev,d){
  cur=ev?{m,ev}:null;sure=false;
  const sel=$('fCal');sel.textContent='';
- (ev?[m]:M.filter(writable)).forEach(x=>sel.add(new Option(x.name,x.name)));
- sel.disabled=!!ev;
+ for(const x of ev?[m]:M.slice(0,4)){
+  const l=el('label'),c=el('input');c.type='checkbox';c.value=x.name;c.checked=!!ev;c.disabled=!!ev||!writable(x);
+  l.style.setProperty('--c',x.c);l.append(c,' '+x.name);sel.append(l);
+ }
  const t=ev?times(ev):{all:false,s:new Date(d.getFullYear(),d.getMonth(),d.getDate(),12),e:new Date(d.getFullYear(),d.getMonth(),d.getDate(),13)};
  $('fTitle').value=ev?ev.summary||'':'';$('fAll').checked=t.all;
  $('fD1').value=iso(t.s);$('fT1').value=hm(t.s);
  $('fD2').value=iso(t.all?plus(t.e,-1):t.e);$('fT2').value=hm(t.e);
- const ro=ev?!writable(m):!sel.length;
+ const ro=ev?!writable(m):!M.slice(0,4).some(writable);
  $('save').disabled=ro;$('del').hidden=!ev||ro;$('del').textContent='Löschen';
  $('fMsg').textContent=ro?'Dieser Kalender kann hier nur gelesen werden.':ev&&ev.recurringEventId?'Serientermin: Änderungen gelten nur für diesen Tag.':'';
  toggleAll();$('dlg').showModal();
 }
-async function write(tool,input){
+async function write(tool,inputs){
  $('save').disabled=$('del').disabled=true;$('fMsg').textContent='Wird gespeichert …';
+ const done=[];
  try{
-  await mcp.callTool(S,tool,input);
+  for(const{name,input}of inputs){
+   await mcp.callTool(S,tool,input);done.push(name);
+   const c=!cur&&$('fCal').querySelector(`input[value="${name}"]`);
+   if(c){c.checked=false;c.disabled=true}
+  }
   $('dlg').close();
-  try{await mcp.invalidate(S,'list_events')}catch(_){load()}
- }catch(err){$('fMsg').textContent='Nicht bestätigt. Bitte erst im Kalender prüfen, dann erneut versuchen. '+problem(err)}
+ }catch(err){$('fMsg').textContent=(done.length?'Schon gespeichert für: '+done.join(', ')+'. ':'')+'Rest nicht bestätigt, bitte erst im Kalender prüfen. '+problem(err)}
  $('save').disabled=$('del').disabled=false;
+ try{await mcp.invalidate(S,'list_events')}catch(_){load()}
 }
 $('save').onclick=()=>{
  const all=$('fAll').checked,title=$('fTitle').value.trim();
@@ -256,14 +267,17 @@ $('save').onclick=()=>{
  const a=d1+'T'+(all?'00:00':$('fT1').value)+':00';
  const b=all?(d2?iso(plus(new Date(d2+'T00:00'),1))+'T00:00:00':''):d2+'T'+$('fT2').value+':00';
  if(!title||!(new Date(b)>new Date(a))){$('fMsg').textContent='Bitte Titel eingeben. Das Ende muss nach dem Beginn liegen.';return}
- const m=cur?cur.m:M.find(x=>x.name===$('fCal').value);
- const input={calendarId:m.id,summary:title,startTime:a,endTime:b,allDay:all,timeZone:TZ,notificationLevel:'NONE'};
- if(cur)input.eventId=cur.ev.id;
- write(cur?'update_event':'create_event',input);
+ const targets=cur?[cur.m]:M.filter(x=>[...$('fCal').querySelectorAll('input:checked')].some(c=>c.value===x.name));
+ if(!targets.length){$('fMsg').textContent='Bitte mindestens eine Person antippen.';return}
+ write(cur?'update_event':'create_event',targets.map(m=>{
+  const input={calendarId:m.id,summary:title,startTime:a,endTime:b,allDay:all,timeZone:TZ,notificationLevel:'NONE'};
+  if(cur)input.eventId=cur.ev.id;
+  return{name:m.name,input};
+ }));
 };
 $('del').onclick=()=>{
  if(!sure){sure=true;$('del').textContent='Wirklich löschen?';return}
- write('delete_event',{calendarId:cur.m.id,eventId:cur.ev.id,notificationLevel:'NONE'});
+ write('delete_event',[{name:cur.m.name,input:{calendarId:cur.m.id,eventId:cur.ev.id,notificationLevel:'NONE'}}]);
 };
 $('close').onclick=()=>$('dlg').close();
 $('fAll').onchange=toggleAll;
