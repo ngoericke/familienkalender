@@ -157,13 +157,17 @@ header{height:34vh}#pic{height:34vh}#info{min-height:0;padding-top:4px;padding-b
 #tList .ava{position:static;flex:none;width:32px;height:32px}
 .pick{display:flex;flex-direction:column;align-items:center;gap:4px;padding:8px;font-size:14px}
 .pick .ava{position:static;width:48px;height:48px}.pick.sel{border:3px solid var(--c);font-weight:700}
+#wNow{font-size:min(5vh,44px)}#wText,#wDay{font-size:.8em}
+#wNext{font-size:.68em;gap:14px}
+#tList li span:not(.ava){cursor:pointer}
+#tMore{text-align:center;font-size:13px;font-weight:600;color:#e06c00}#tMore[hidden]{display:none}
 </style>
 </head>
 <body>
 <h1>Familie Göricke</h1>
 <header>
 <div id="photos" hidden><img id="pic" alt=""></div>
-<div id="info" class="panel"><div id="wx"><div id="wOrt">Wunstorf</div><div id="wNow">Wetter wird geladen …</div><div id="wText"></div><div id="wDay"></div><div id="wNext"></div><small>Wetterdaten: Open-Meteo</small></div><div id="rest" class="panel"><div id="todo"><h3>Wichtige Aufgaben</h3><ul id="tList"></ul><button id="tAdd">+ Aufgabe</button></div><div id="right"><div id="clock"></div><div id="today"></div><div class="bar" id="chips"></div></div></div></div>
+<div id="info" class="panel"><div id="wx"><div id="wOrt">Wunstorf</div><div id="wNow">Wetter wird geladen …</div><div id="wText"></div><div id="wDay"></div><div id="wNext"></div><small>Wetterdaten: Open-Meteo</small></div><div id="rest" class="panel"><div id="todo"><h3>Wichtige Aufgaben</h3><ul id="tList"></ul><div id="tMore" hidden>▼ weitere Aufgaben, nach unten scrollen</div><button id="tAdd">+ Aufgabe</button></div><div id="right"><div id="clock"></div><div id="today"></div><div class="bar" id="chips"></div></div></div></div>
 </header>
 <div class="bar panel">
 <button id="prev" aria-label="Zurück">‹</button><button id="now">Heute</button><button id="next" aria-label="Weiter">›</button>
@@ -178,7 +182,7 @@ header{height:34vh}#pic{height:34vh}#info{min-height:0;padding-top:4px;padding-b
 <div id="sFoot"><span id="sMsg"></span><button id="sSave" class="on">Speichern</button></div></section>
 <section id="school" class="panel" hidden><h2 id="sHead">Stundenplan</h2><table id="plan"></table></section>
 <dialog id="ldlg"><label>Fach<input id="lSub" list="subs"></label><label>Raum<input id="lRoom"></label><datalist id="subs"></datalist><div class="bar"><button id="lSave" class="on">Speichern</button><button id="lClose">Schließen</button></div></dialog>
-<dialog id="adlg"><label>Aufgabe<input id="aText" maxlength="120"></label><p>Wer erledigt sie?</p><div id="aWho" class="bar"></div><p id="aMsg"></p><div class="bar"><button id="aSave" class="on">Speichern</button><button id="aClose">Schließen</button></div></dialog>
+<dialog id="adlg"><label>Aufgabe<input id="aText" maxlength="120"></label><p>Wer erledigt sie?</p><div id="aWho" class="bar"></div><p id="aMsg"></p><div class="bar"><button id="aSave" class="on">Speichern</button><button id="aDel" hidden>Löschen</button><button id="aClose">Schließen</button></div></dialog>
 <div id="saver" hidden><img id="big" alt=""></div>
 <dialog id="dlg">
 <label>Titel<input id="fTitle"></label>
@@ -599,16 +603,26 @@ function drawTodos(){
  const list=$('tList'),today=iso(new Date());list.textContent='';
  for(const t of (plan.todos||[]).filter(t=>!t.done||t.done===today)){
   const li=el('li',t.done?'done':''),b=el('button','',t.done?'✓':'');
-  b.setAttribute('aria-label','Erledigt: '+t.text);
+  b.setAttribute('aria-label','Erledigt: '+t.text);b.className='ok';
   b.onclick=()=>change(todos=>{const x=todos.find(x=>x.id===t.id);if(x)x.done=x.done?'':today});
   if(t.who)li.append(avatar(t.who));
-  li.append(el('span','',t.text),b);list.append(li);
+  const s=el('span','',t.text);s.onclick=()=>openTask(t);
+  li.append(s,b);list.append(li);
  }
 }
 async function change(fn){
  await loadPlan();
  const today=iso(new Date()),todos=(plan.todos||[]).filter(t=>!t.done||t.done===today);
  fn(todos);plan.todos=todos;drawTodos();await savePlan();
+}
+function more(){const l=$('tList');$('tMore').hidden=l.scrollTop+l.clientHeight>=l.scrollHeight-4}
+$('tList').addEventListener('scroll',more);addEventListener('resize',more);
+new MutationObserver(()=>requestAnimationFrame(more)).observe($('tList'),{childList:true});
+let editId=0,delSure=false;
+function openTask(t){
+ editId=t?t.id:0;who=t&&t.who||'';delSure=false;
+ $('aText').value=t?t.text:'';$('aMsg').textContent='';$('aDel').hidden=!t;$('aDel').textContent='Löschen';
+ drawWho();$('adlg').showModal();
 }
 function avatar(name){
  const m=M.find(x=>x.name===name),a=el('span','ava',faces[name]?'':name[0]);
@@ -624,11 +638,17 @@ function drawWho(){
   b.append(avatar(m.name),m.name);b.onclick=()=>{who=m.name;drawWho()};box.append(b);
  }
 }
-$('tAdd').onclick=()=>{who='';$('aText').value='';$('aMsg').textContent='';drawWho();$('adlg').showModal()};
+$('tAdd').onclick=()=>openTask();
 $('aSave').onclick=()=>{
- const text=$('aText').value.trim(),w=who;
+ const text=$('aText').value.trim(),w=who,id=editId;
  if(!text||!w){$('aMsg').textContent='Bitte Aufgabe eingeben und eine Person antippen.';return}
- $('adlg').close();change(todos=>todos.push({id:Date.now(),text,who:w,done:''}));
+ $('adlg').close();
+ change(todos=>{const x=todos.find(t=>t.id===id);if(x){x.text=text;x.who=w}else todos.push({id:Date.now(),text,who:w,done:''})});
+};
+$('aDel').onclick=()=>{
+ if(!delSure){delSure=true;$('aDel').textContent='Wirklich löschen?';return}
+ const id=editId;$('adlg').close();
+ change(todos=>{const i=todos.findIndex(t=>t.id===id);if(i>=0)todos.splice(i,1)});
 };
 $('aClose').onclick=()=>$('adlg').close();
 drawTodos();
